@@ -3,63 +3,23 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Densidade populacional — Região de Coimbra</title>
-
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      background: #fffafd;
-      color: #333;
-    }
-
-    header {
-      text-align: center;
-      padding: 20px;
-    }
-
-    h1 {
-      color: #76546d;
-      font-size: 24px;
-    }
-
-    select {
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid #d5b8ca;
-      font-size: 16px;
-    }
-
-    #map {
-      height: 70vh;
-      width: 95%;
-      margin: 15px auto;
-      border-radius: 12px;
-    }
-
-    #message {
-      text-align: center;
-      padding: 12px;
-      color: #76546d;
-    }
-
-    .legend {
-      background: white;
-      padding: 10px;
-      line-height: 1.7;
-      border-radius: 8px;
-    }
+    body { font-family: Arial, sans-serif; margin: 0; background: #fffafd; color: #333; }
+    header { text-align: center; padding: 18px; }
+    h1 { color: #76546d; font-size: 23px; }
+    select { padding: 9px; border: 1px solid #d5b8ca; border-radius: 8px; }
+    #map { height: 70vh; width: 95%; margin: 12px auto; border-radius: 12px; }
+    #message { text-align: center; padding: 10px; }
+    .legend { background: white; padding: 10px; line-height: 1.7; border-radius: 8px; }
   </style>
 </head>
-
 <body>
   <header>
     <h1>Densidade populacional — Região de Coimbra</h1>
-    <p>Comparação entre os anos de 2011 e 2021</p>
-
+    <p>Comparação entre 2011 e 2021</p>
     <label for="year">Escolhe o ano: </label>
     <select id="year">
       <option value="2011">2011</option>
@@ -68,82 +28,126 @@
   </header>
 
   <div id="map"></div>
-  <p id="message">A preparar o mapa...</p>
+  <p id="message">A carregar os limites geográficos...</p>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
   <script>
-    const map = L.map('map').setView([40.2, -8.3], 9);
+    const densities = {
+      "Arganil": [36.5, 33.3],
+      "Cantanhede": [93.6, 87.5],
+      "Coimbra": [449.0, 440.9],
+      "Condeixa-a-Nova": [123.2, 120.7],
+      "Figueira da Foz": [163.9, 155.5],
+      "Góis": [16.2, 14.5],
+      "Lousã": [127.2, 122.9],
+      "Mealhada": [184.6, 174.8],
+      "Mira": [100.5, 97.7],
+      "Miranda do Corvo": [103.6, 94.9],
+      "Montemor-o-Velho": [114.3, 107.3],
+      "Mortágua": [38.2, 35.6],
+      "Oliveira do Hospital": [88.9, 82.8],
+      "Pampilhosa da Serra": [11.3, 10.3],
+      "Penacova": [70.4, 60.5],
+      "Penela": [44.4, 40.4],
+      "Soure": [72.6, 65.1],
+      "Tábua": [60.4, 55.8],
+      "Vila Nova de Poiares": [86.2, 80.5]
+    };
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
-
-    let geoLayer;
-    let geoData;
-
-    function getColor(value, year) {
-      if (year === '2011') {
-        return value > 200 ? '#c879a5' :
-               value > 120 ? '#d99bbd' :
-               value > 80  ? '#e8bcd2' :
-               value > 40  ? '#f2d6e4' : '#faedf3';
-      }
-
-      return value > 200 ? '#548fc4' :
-             value > 120 ? '#83add3' :
-             value > 80  ? '#acc9e2' :
-             value > 40  ? '#d0e1ef' : '#edf5fa';
+    function normalizar(texto) {
+      return String(texto).normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().trim();
     }
 
-    function drawMap(year) {
-      if (geoLayer) map.removeLayer(geoLayer);
+    const nomes = Object.keys(densities);
+    const map = L.map("map").setView([40.2, -8.3], 9);
 
-      geoLayer = L.geoJSON(geoData, {
-        style: function(feature) {
-          const value = Number(feature.properties['dens_' + year]);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    let camada;
+
+    function nomeDoMunicipio(feature) {
+      const valores = Object.values(feature.properties || {});
+      return nomes.find(nome =>
+        valores.some(valor =>
+          typeof valor === "string" &&
+          normalizar(valor) === normalizar(nome)
+        )
+      );
+    }
+
+    function cor(valor, ano) {
+      const cores2011 = ["#faedf3", "#f2d6e4", "#e8bcd2", "#d99bbd", "#c879a5"];
+      const cores2021 = ["#edf5fa", "#d0e1ef", "#acc9e2", "#83add3", "#548fc4"];
+      const cores = ano === "2011" ? cores2011 : cores2021;
+
+      if (valor > 200) return cores[4];
+      if (valor > 120) return cores[3];
+      if (valor > 80) return cores[2];
+      if (valor > 40) return cores[1];
+      return cores[0];
+    }
+
+    function desenhar(ano) {
+      if (camada) map.removeLayer(camada);
+
+      camada = L.geoJSON(dados, {
+        filter: feature => Boolean(nomeDoMunicipio(feature)),
+        style: feature => {
+          const nome = nomeDoMunicipio(feature);
+          const valor = densities[nome][ano === "2011" ? 0 : 1];
 
           return {
-            fillColor: getColor(value, year),
-            weight: 1,
-            color: '#ffffff',
+            fillColor: cor(valor, ano),
+            weight: 1.2,
+            color: "#ffffff",
             fillOpacity: 0.85
           };
         },
-
-        onEachFeature: function(feature, layer) {
-          const p = feature.properties;
-          const name = p.nome || p.name || 'Município';
-          const value = p['dens_' + year];
+        onEachFeature: (feature, layer) => {
+          const nome = nomeDoMunicipio(feature);
+          const valor = densities[nome][ano === "2011" ? 0 : 1];
 
           layer.bindTooltip(
-            '<strong>' + name + '</strong><br>' +
-            'Densidade populacional: ' + value + ' hab./km²'
+            "<strong>" + nome + "</strong><br>" +
+            "Densidade: " + valor + " hab./km²"
           );
         }
       }).addTo(map);
 
-      map.fitBounds(geoLayer.getBounds());
-      document.getElementById('message').textContent =
-        'Densidade populacional em ' + year + ' (habitantes por km²).';
+      if (camada.getLayers().length > 0) {
+        map.fitBounds(camada.getBounds());
+        document.getElementById("message").textContent =
+          "A mostrar " + camada.getLayers().length +
+          " municípios — densidade em habitantes por km².";
+      } else {
+        document.getElementById("message").textContent =
+          "Não foi possível reconhecer os nomes dos municípios nos dados geográficos.";
+      }
     }
 
-    fetch('municipios.geojson')
-      .then(response => {
-        if (!response.ok) throw new Error('Ficheiro não encontrado');
-        return response.json();
-      })
-      .then(data => {
-        geoData = data;
-        drawMap('2011');
+    let dados;
 
-        document.getElementById('year').addEventListener('change', function() {
-          drawMap(this.value);
+    fetch("https://ogcapi.dgterritorio.gov.pt/collections/municipios/items?f=json&limit=500")
+      .then(resposta => {
+        if (!resposta.ok) throw new Error("Erro ao obter os dados");
+        return resposta.json();
+      })
+      .then(geojson => {
+        dados = geojson;
+        desenhar("2011");
+
+        document.getElementById("year").addEventListener("change", evento => {
+          desenhar(evento.target.value);
         });
       })
-      .catch(() => {
-        document.getElementById('message').textContent =
-          'Ainda falta adicionar o ficheiro municipios.geojson. Vamos fazê-lo no próximo passo!';
+      .catch(erro => {
+        document.getElementById("message").textContent =
+          "Não foi possível carregar os limites geográficos. Tenta novamente mais tarde.";
+        console.error(erro);
       });
   </script>
 </body>
