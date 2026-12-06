@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Densidade populacional — Região de Coimbra</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #fffafd;
+      color: #333;
+    }
+
+    header {
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      color: #76546d;
+      font-size: 24px;
+    }
+
+    select {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #d5b8ca;
+      font-size: 16px;
+    }
+
+    #map {
+      height: 70vh;
+      width: 95%;
+      margin: 15px auto;
+      border-radius: 12px;
+    }
+
+    #message {
+      text-align: center;
+      padding: 12px;
+      color: #76546d;
+    }
+
+    .legend {
+      background: white;
+      padding: 10px;
+      line-height: 1.7;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Densidade populacional — Região de Coimbra</h1>
+    <p>Comparação entre os anos de 2011 e 2021</p>
+
+    <label for="year">Escolhe o ano: </label>
+    <select id="year">
+      <option value="2011">2011</option>
+      <option value="2021">2021</option>
+    </select>
+  </header>
+
+  <div id="map"></div>
+  <p id="message">A preparar o mapa...</p>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const map = L.map('map').setView([40.2, -8.3], 9);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    let geoLayer;
+    let geoData;
+
+    function getColor(value, year) {
+      if (year === '2011') {
+        return value > 200 ? '#c879a5' :
+               value > 120 ? '#d99bbd' :
+               value > 80  ? '#e8bcd2' :
+               value > 40  ? '#f2d6e4' : '#faedf3';
+      }
+
+      return value > 200 ? '#548fc4' :
+             value > 120 ? '#83add3' :
+             value > 80  ? '#acc9e2' :
+             value > 40  ? '#d0e1ef' : '#edf5fa';
+    }
+
+    function drawMap(year) {
+      if (geoLayer) map.removeLayer(geoLayer);
+
+      geoLayer = L.geoJSON(geoData, {
+        style: function(feature) {
+          const value = Number(feature.properties['dens_' + year]);
+
+          return {
+            fillColor: getColor(value, year),
+            weight: 1,
+            color: '#ffffff',
+            fillOpacity: 0.85
+          };
+        },
+
+        onEachFeature: function(feature, layer) {
+          const p = feature.properties;
+          const name = p.nome || p.name || 'Município';
+          const value = p['dens_' + year];
+
+          layer.bindTooltip(
+            '<strong>' + name + '</strong><br>' +
+            'Densidade populacional: ' + value + ' hab./km²'
+          );
+        }
+      }).addTo(map);
+
+      map.fitBounds(geoLayer.getBounds());
+      document.getElementById('message').textContent =
+        'Densidade populacional em ' + year + ' (habitantes por km²).';
+    }
+
+    fetch('municipios.geojson')
+      .then(response => {
+        if (!response.ok) throw new Error('Ficheiro não encontrado');
+        return response.json();
+      })
+      .then(data => {
+        geoData = data;
+        drawMap('2011');
+
+        document.getElementById('year').addEventListener('change', function() {
+          drawMap(this.value);
+        });
+      })
+      .catch(() => {
+        document.getElementById('message').textContent =
+          'Ainda falta adicionar o ficheiro municipios.geojson. Vamos fazê-lo no próximo passo!';
+      });
+  </script>
+</body>
+</html>
